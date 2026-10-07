@@ -36,7 +36,7 @@ Adds: YouTube audio support, SponsorBlock ad-skip, RSS ad fingerprinting, Spotif
 - Approach: chromaprint/AcoustID algorithm (C library, needs NDK) or simplified spectral hash in pure Java/Kotlin
 - Recommendation: Start with simplified spectral fingerprint in Kotlin, no native deps
 
-## Build Requirements (on Khan's PC)
+## Build Requirements (on the khan's PC)
 - Android SDK (downloading to C:/Android/Sdk/)
 - Java 17+
 - Gradle (wrapper included in AntennaPod)
