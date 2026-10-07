@@ -1,48 +1,83 @@
 # Dana's Podcast App
 
-Android podcast player with YouTube support, ad-skipping, and Spotify migration. Built for Dana.
+An Android podcast player built for Dana, with YouTube support, automatic ad-skipping, and one-tap Spotify migration.
+
+## Project Overview
+
+Dana listens to podcasts on Spotify but is thinking of moving to YouTube. This app meets her where she is: it plays podcasts from **both RSS feeds and YouTube**, so she doesn't have to choose.
+
+**The ad problem:** Podcast ads are unskippable on most platforms. This app solves it two ways:
+- **YouTube podcasts:** Uses the SponsorBlock crowdsourced database to auto-skip sponsor segments, intros, outros, and self-promo
+- **RSS podcasts:** On-device audio fingerprinting. Dana marks an ad once by tapping a button, the app fingerprints that audio, and automatically skips matching segments in all future episodes. No server, no account, everything stays on her phone.
+
+**The Spotify problem:** Switching platforms usually means losing your library. The migration tool connects to Spotify via OAuth, pulls her saved shows, and matches each one to its RSS feed using the Podcast Index and iTunes Search APIs. Shows that match cleanly transfer automatically; ambiguous matches get a manual confirmation screen. Spotify exclusives can't transfer (they have no RSS feed), and playback positions can't transfer (Spotify's API doesn't expose them).
+
+**The base:** Built on AntennaPod, the best open-source Android podcast player (GPL-3.0). We get RSS parsing, downloads, playback, queue management, and a polished UI for free, and only build the parts that don't exist yet.
 
 ## What It Does
 
-- **Plays podcasts** from RSS feeds (AntennaPod base)
-- **Plays YouTube** channels and playlists as audio podcasts
-- **Skips ads** automatically: SponsorBlock for YouTube, on-device audio fingerprinting for RSS (mark an ad once, never hear it again)
-- **Migrates from Spotify**: one-tap import of saved shows, matched to RSS feeds
+| Feature | How |
+|---|---|
+| Play RSS podcasts | AntennaPod base |
+| Play YouTube as podcasts | NewPipe Extractor (pure Java, no native deps) |
+| Skip YouTube sponsor segments | SponsorBlock API (free, no auth) |
+| Skip RSS ads | On-device fingerprinting (mark once, skip forever) |
+| Import from Spotify | OAuth + Podcast Index/iTunes matching |
 
 ## Project Structure
 
 ```
 ├── docs/
 │   ├── ARCHITECTURE.md         # System design and module specs
-│   └── BUILD_WORKFLOW.md       # Build plan with time estimates
+│   └── BUILD_WORKFLOW.md       # Build plan with time/token estimates
 ├── modules/
-│   ├── sponsorblock/           # SponsorBlock API client (YouTube ad-skip)
-│   ├── youtube-audio/          # NewPipe Extractor wrapper (YouTube as podcast source)
-│   ├── spotify-migration/      # Spotify OAuth + RSS feed matching
-│   └── ad-fingerprint/         # On-device audio fingerprinting for RSS ads
-├── STATUS.md                   # Current project status and next steps
+│   ├── sponsorblock/           # SponsorBlock API client
+│   │   └── src/main/kotlin/com/danapodcast/sponsorblock/
+│   │       ├── SkipSegment.kt          # Data model for skip segments
+│   │       ├── SponsorBlockApi.kt      # Retrofit API client
+│   │       └── SponsorBlockRepository.kt  # Caching + skip logic
+│   ├── youtube-audio/          # YouTube as podcast source
+│   │   └── src/main/kotlin/com/danapodcast/youtubeaudio/
+│   │       ├── YouTubeEpisode.kt       # Episode data model
+│   │       ├── YouTubeExtractor.kt     # NewPipe Extractor wrapper
+│   │       └── YouTubeFeedParser.kt    # Channel/playlist to feed
+│   ├── spotify-migration/      # Spotify import tool
+│   │   └── src/main/kotlin/com/danapodcast/spotify/
+│   │       ├── SpotifyModels.kt        # API data models
+│   │       ├── SpotifyApi.kt           # OAuth + API client
+│   │       ├── RssMatcher.kt           # Feed matching with confidence scores
+│   │       └── MigrationRepository.kt  # Import orchestration
+│   └── ad-fingerprint/         # On-device ad detection
+│       └── src/main/kotlin/com/danapodcast/adfingerprint/
+│           ├── AdFingerprint.kt        # Fingerprint data model
+│           ├── AudioFingerprinter.kt   # Spectral fingerprinting engine
+│           └── AdDetector.kt           # Matching + auto-skip logic
+├── STATUS.md                   # Current build status and next steps
 └── README.md                   # This file
 ```
 
-The AntennaPod base (`base/`) is not in this repo, it's public upstream code. Clone it separately:
+The AntennaPod base is not in this repo (it's public upstream). Clone it separately:
 ```
 git clone https://github.com/AntennaPod/AntennaPod.git base
 ```
 
-## Status
+## Build Status
 
 - [x] Architecture designed
-- [x] All 4 modules speced and coded (Kotlin)
-- [x] Android SDK set up (Java 21, API 34, emulator)
-- [x] Project files on build PC
+- [x] All 4 modules speced and coded
+- [x] Android SDK set up on build PC (Java 21, API 34)
+- [x] Emulator configured (Pixel_Test AVD)
 - [ ] Base AntennaPod compile verified
-- [ ] Modules integrated (SponsorBlock → YouTube → Spotify → Fingerprinting)
+- [ ] SponsorBlock integrated
+- [ ] YouTube audio integrated
+- [ ] Spotify migration integrated
+- [ ] Ad fingerprinting integrated
 - [ ] UI wiring and testing
-- [ ] Release APK for Dana
+- [ ] Release APK
 
-## Build
+## Building
 
-On the build PC (Windows):
+On the build PC (Windows, PowerShell):
 ```powershell
 cd C:\Users\james\podcast-app\base\
 .\gradlew.bat assembleDebug
@@ -50,13 +85,27 @@ cd C:\Users\james\podcast-app\base\
 
 APK output: `base\app\build\outputs\apk\debug\app-debug.apk`
 
+To test on the emulator:
+```powershell
+C:\Android\Sdk\emulator\emulator.exe -avd Pixel_Test
+# Drag the APK onto the emulator window to install
+```
+
 ## Requirements
 
 - Android SDK (API 34, build-tools 34.0.0)
-- Java 21
-- For Spotify migration: Spotify Developer App credentials
-- For RSS matching: Podcast Index API key (free)
+- Java 21 (Eclipse Temurin)
+- Spotify Developer App credentials (for migration feature)
+- Podcast Index API key, free at podcastindex.org (for RSS matching)
+
+## Design Decisions
+
+- **Fork, don't reinvent:** AntennaPod handles playback, downloads, and UI. We only build what's missing.
+- **On-device fingerprinting:** Ad fingerprints never leave the phone. No server, no tracking.
+- **Conservative skipping:** False positives (skipping real content) are worse than false negatives (missing an ad). The confidence threshold defaults to 0.8.
+- **Separate Gradle modules:** Each feature is an independent module for clean separation and easier testing.
+- **GPL-3.0:** AntennaPod's license requires derivatives to also be GPL-3.0.
 
 ## License
 
-AntennaPod base: GPL-3.0. All new modules are also GPL-3.0 to comply.
+AntennaPod base: GPL-3.0. All new modules: GPL-3.0.
