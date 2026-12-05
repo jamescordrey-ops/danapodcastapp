@@ -1,5 +1,10 @@
 # Dana's Podcast App
 
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Last commit](https://img.shields.io/github/last-commit/jamescordrey-ops/danapodcastapp)
+![Top language](https://img.shields.io/github/languages/top/jamescordrey-ops/danapodcastapp)
+![Stars](https://img.shields.io/github/stars/jamescordrey-ops/danapodcastapp)
+
 An Android podcast player built for Dana, with YouTube support, automatic ad-skipping, and one-tap Spotify migration.
 
 ## Project Overview
